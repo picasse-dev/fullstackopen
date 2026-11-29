@@ -137,7 +137,7 @@ Another way to circumvent the problem is to use conditional rendering and return
 
 const App = () => {
   const [notes, setNotes] = useState(null)
-  // ... 
+  // ...  //S*HTTT como xuxas ba estamrdd?
 
   useEffect(() => {
     noteService

@@ -1,0 +1,283 @@
+
+@baseUrl = http://localhost:3001
+@notesUrl = {{baseUrl}}/api/notes
+
+@noteId = 6b08a6ad3808cab610b3d903
+@invalidId = 000000000000000000000000
+
+### ==================================================
+### 1. GET - READ
+### ==================================================
+
+### 1.1 Get all notes
+GET {{notesUrl}}
+Accept: application/json
+
+### 1.2 Get note by ID
+GET {{notesUrl}}/{{noteId}}
+Accept: application/json
+
+### 1.3 Get note - Not found (404)
+GET {{notesUrl}}/{{invalidId}}
+Accept: application/json
+
+
+### ==================================================
+### 2. POST - CREATE
+### ==================================================
+
+### 2.1 Create note with content and important
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Learning Node.js and Express x2",
+  "important": true
+}
+
+### 2.2 Create note without important (default: false)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Learning MongoDB and Mongoose"
+}
+
+### 2.3 Create note with important false
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Learning REST Client",
+  "important": false
+}
+
+### 2.4 Create note - Missing content (400)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "important": true
+}
+
+### 2.5 Create note - Empty content (400)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "   ",
+  "important": true
+}
+
+### 2.6 Create note - Invalid content type (400)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": 123,
+  "important": true
+}
+
+### 2.7 Create note - Invalid important type (400)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Invalid important value",
+  "important": "true"
+}
+
+### 2.8 Create note - Duplicate content (409)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "HTML is easy",
+  "important": true
+}
+
+### 2.9 Create note - Unknown fields
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Testing unknown properties",
+  "important": true,
+  "author": "Sebastian"
+}
+
+
+### ==================================================
+### 3. PUT - FULL UPDATE
+### ==================================================
+
+### 3.1 Replace note completely
+PUT {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "HTMLLLLLol is easy to learn",
+  "important": false
+}
+
+### 3.2 PUT - Missing content (400)
+PUT {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "important": true
+}
+
+### 3.3 PUT - Missing important (400)
+PUT {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "Missing important property"
+}
+
+### 3.4 PUT - Invalid important type (400)
+PUT {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "Invalid boolean",
+  "important": "yes"
+}
+
+### 3.5 PUT - Empty content (400)
+PUT {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "",
+  "important": true
+}
+
+### 3.6 PUT - Note not found (404)
+PUT {{notesUrl}}/{{invalidId}}
+Content-Type: application/json
+
+{
+  "content": "This note does not exist",
+  "important": true
+}
+
+### 3.7 PUT - Duplicate content (409)
+PUT {{notesUrl}}/2
+Content-Type: application/json
+
+{
+  "content": "HTML is easy",
+  "important": true
+}
+
+
+### ==================================================
+### 4. PATCH - PARTIAL UPDATE
+### ==================================================
+
+### 4.1 Update only content
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "Updated note content again"
+}
+
+### 4.2 Update only important
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "important": false
+}
+
+### 4.3 Update both properties
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "Updated content and importance",
+  "important": true
+}
+
+### 4.4 PATCH - Empty body (400)
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{}
+
+### 4.5 PATCH - Empty content (400)
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": "   "
+}
+
+### 4.6 PATCH - Invalid content type (400)
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "content": 123
+}
+
+### 4.7 PATCH - Invalid important type (400)
+PATCH {{notesUrl}}/{{noteId}}
+Content-Type: application/json
+
+{
+  "important": "false"
+}
+
+### 4.8 PATCH - Duplicate content (409)
+PATCH {{notesUrl}}/2
+Content-Type: application/json
+
+{
+  "content": "HTML is easy"
+}
+
+### 4.9 PATCH - Note not found (404)
+PATCH {{notesUrl}}/{{invalidId}}
+Content-Type: application/json
+
+{
+  "important": true
+}
+
+
+### ==================================================
+### 5. DELETE - REMOVE
+### ==================================================
+
+### 5.1 Delete note
+DELETE {{notesUrl}}/{{noteId}}
+
+### 5.2 Delete note - Already deleted (404)
+DELETE {{notesUrl}}/{{noteId}}
+
+### 5.3 Delete note - Not found (404)
+DELETE {{notesUrl}}/{{invalidId}}
+
+
+### ==================================================
+### 6. ERROR HANDLING
+### ==================================================
+
+### 6.1 Unknown endpoint (404)
+GET {{baseUrl}}/api/unknown
+
+### 6.2 Unknown HTTP route (404)
+GET {{baseUrl}}/unknown
+
+### 6.3 Malformed JSON (400)
+POST {{notesUrl}}
+Content-Type: application/json
+
+{
+  "content": "Broken JSON",
+  "important": true,
+}

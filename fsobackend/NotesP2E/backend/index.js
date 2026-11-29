@@ -1,212 +1,283 @@
+require('dns').setServers(['1.1.1.1', '8.8.8.8']) //When using mobile hotspot
+console.log('dns config...')
+
+require('dotenv').config() //primero
 const express = require('express')
 const morgan = require('morgan')
+const Note = require('./models/note') //despues de dotenv pa q funcione
+console.log('imports...')
+
 const app = express()
 
 // ---------- MIDDLEWARES ----------
-// Morgan muestra el body solo en POST, PUT y PATCH
-morgan.token('body', (request) =>
-  ['POST', 'PUT', 'PATCH'].includes(request.method)
-    ? JSON.stringify(request.body)
-    : '-'
-)
+//Morgan muestra el body solo en POST, PUT y PATCH
+// morgan.token('body', (request) =>
+//   ['POST', 'PUT', 'PATCH'].includes(request.method)
+//     ? JSON.stringify(request.body)
+//     : '-'
+// )
 
-// Morgan va antes de express.json para que también registre los JSON mal formados
-app.use(morgan(':method :url :status :res[content-length] - :response-time ms | body: :body'))
+
+const requestLogger = (request, response, next) => {
+  console.log('Method:', request.method)
+  console.log('Path:  ', request.path)
+  console.log('Body:  ', request.body)
+  console.log('---')
+  next()
+}
+
+// Morgan va antes de express.json para que también registre los JSON mal formados (se ve el body como vacio body -)
+//app.use(morgan(':method :url :status :res[content-length] - :response-time ms | body: :body'))
 app.use(express.json())
+app.use(requestLogger)//Debe ir despues de express.json (Sin express.json() previo, request.body es undefined.)
 app.use(express.static('dist'))
-
-// ---------- DATA ----------
-let notes = [
-  { id: '1', content: 'HTML is easy', important: true },
-  { id: '2', content: 'Browser can execute only JavaScript', important: false },
-  { id: '3', content: 'GET and POST are the most important methods of HTTP protocol', important: true },
-  { id: '4', content: 'Serving static files from the backend', important: true }
-]
-
-// ---------- HELPERS ----------
-const generateId = () => {
-  const maxId = notes.length > 0
-    ? Math.max(...notes.map(n => Number(n.id)))
-    : 0
-  return String(maxId + 1)
-}
-
-const isPlainObject = (value) =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-// excludeId sirve para PUT y PATCH: una nota no cuenta como duplicado de sí misma
-const findDuplicateNote = (text, excludeId) =>
-  notes.find(n =>
-    n.id !== excludeId &&
-    n.content.toLowerCase() === text.toLowerCase()
-  )
-
-/**
- * Valida el body recibido.
- * - POST:  content obligatorio, important opcional (por defecto false)
- * - PUT:   content e important obligatorios (reemplaza el recurso completo)
- * - PATCH: al menos uno de los dos (actualización parcial)
- * Devuelve { errors, data }. Solo se copian los campos conocidos.
- */
-const validateNoteBody = (body, mode) => {
-  const errors = []
-  const data = {}
-
-  if (!isPlainObject(body)) {
-    return { errors: ['Request body must be a JSON object'], data }
-  }
-
-  const hasContent = body.content !== undefined
-  const hasImportant = body.important !== undefined
-
-  // content
-  if (hasContent) {
-    if (typeof body.content !== 'string' || body.content.trim() === '') {
-      errors.push('"content" must be a non-empty string')
-    } else {
-      data.content = body.content.trim()
-    }
-  } else if (mode === 'POST' || mode === 'PUT') {
-    errors.push('"content" is required')
-  }
-
-  // important
-  if (hasImportant) {
-    if (typeof body.important !== 'boolean') {
-      errors.push('"important" must be a boolean')
-    } else {
-      data.important = body.important
-    }
-  } else if (mode === 'PUT') {
-    errors.push('"important" is required')
-  } else if (mode === 'POST') {
-    data.important = false
-  }
-
-  if (mode === 'PATCH' && !hasContent && !hasImportant) {
-    errors.push('At least one of "content" or "important" must be provided')
-  }
-
-  return { errors, data }
-}
-
-const sendValidationError = (response, errors) =>
-  response.status(400).json({ error: 'Validation failed', details: errors })
-
-const sendNotFound = (response) =>
-  response.status(404).json({ error: 'Note not found' })
-
-const sendDuplicate = (response, duplicate) =>
-  response.status(409).json({ error: 'Note already exists', existingId: duplicate.id })
+console.log('middlewares...')
 
 // ---------- ROUTES ----------
+app.get('/', (request, response) => {
+  response.status(200).send('<h1>Hello World!</h1>')
+})
+
 // GET all -> 200
-app.get('/api/notes', (request, response) => {
-  response.status(200).json(notes)
+app.get('/api/notes', (request, response, next) => {
+  Note.find({})                        //Note.find({}) devuelve un array
+  .then(notes => {                    //Si hay notas, devuelve un array con documentos.
+    response.status(200).json(notes) //Si no hay notas, devuelve []. Un array vacío sigue siendo truthy en JavaScript.
+  })
+  .catch(error => next(error))
 })
 
 // GET one -> 200 | 404
-app.get('/api/notes/:id', (request, response) => {
-  const note = notes.find(n => n.id === request.params.id)
-  if (!note) return sendNotFound(response)
-
-  response.status(200).json(note)
+app.get('/api/notes/:id', (request, response, next) => {//The next function is passed to the handler as the third parameter
+  console.log('app.get(get /api/notes/:id ...)')
+  Note.findById(request.params.id)
+  .then(note => {
+    console.log('.then, the promise response...')
+    if(!note)return response.status(404).end()//id not exist in mongodb,response is note= null, 404 not found
+    response.status(200).json(note)
+  })
+  .catch((error) => {//if promise by findById method is rejected:
+    console.log('.catch(error) promise rejected...')
+    next(error)
+  })
 })
 
 // POST -> 201 | 400 | 409
-app.post('/api/notes', (request, response) => {
-  const { errors, data } = validateNoteBody(request.body, 'POST')
-  if (errors.length > 0) return sendValidationError(response, errors)
+app.post('/api/notes', (request, response, next) => {
+  const body = request.body
 
-  const duplicate = findDuplicateNote(data.content)
-  if (duplicate) return sendDuplicate(response, duplicate)
+  if (
+    typeof body.content !== 'string' ||
+    body.content.trim() === ''
+  ) {
+    return response.status(400).json({
+      error: 'content must be a non-empty string'
+    })
+  }
 
-  const newNote = { id: generateId(), ...data }
-  notes = notes.concat(newNote)
+  if (//para comprobar si una propiedad opcional fue enviada, usamos !== undefined en lugar de comprobar su valor directamente.
+  body.important !== undefined &&
+    typeof body.important !== 'boolean'
+  ) {
+    return response.status(400).json({
+      error: 'important must be a boolean'
+    })
+  }
+  
+  Note.findOne({ content: body.content.trim() })//Índice único(content) + save() es mejor, pero por ahora ok
+  .then(existingNote => {
+    if(existingNote){
+      response.status(409).json({ error: 'note already added'})
+      return null //return null: termina ese callback devolviendo null, pero continúa la cadena.
+    }
+  
+    const note = new Note({
+      content: body.content.trim(), 
+      important: body.important ?? false
+    })
 
-  response
-    .status(201)
-    .location(`/api/notes/${newNote.id}`)
-    .json(newNote)
+    return note.save()//return note.save(): espera a que termine el guardado y pasa el documento guardado al siguiente .then().
+  })
+  .then(savedNote => {
+    if(savedNote){//Al ser null no retorna el 201
+      response.status(201).json(savedNote)
+    } 
+  })
+  .catch( error => next(error) )
 })
 
 // PUT (reemplazo completo) -> 200 | 400 | 404 | 409
-app.put('/api/notes/:id', (request, response) => {
+app.put('/api/notes/:id', (request, response, next) => {
   const id = request.params.id
-  if (!notes.some(n => n.id === id)) return sendNotFound(response)
+  const body = request.body
 
-  const { errors, data } = validateNoteBody(request.body, 'PUT')
-  if (errors.length > 0) return sendValidationError(response, errors)
+  if(
+    typeof body.content !== 'string' ||
+    body.content.trim() === ''
+  ){
+    return response.status(400).json({ 
+      error: 'content must be a non empty string'
+    })
+  }
 
-  const duplicate = findDuplicateNote(data.content, id)
-  if (duplicate) return sendDuplicate(response, duplicate)
+  if(
+    typeof body.important !== 'boolean'
+  ){
+    return response.status(400).json({
+      error: 'important must be a boolean'
+    })
+  }
 
-  const updatedNote = { id, ...data }
-  notes = notes.map(n => (n.id === id ? updatedNote : n))
+  const updatedNote = {
+    content: body.content.trim(),
+    important: body.important
+  }
 
-  response.status(200).json(updatedNote)
+  Note.findOneAndReplace(
+    { _id: id }, 
+    updatedNote, 
+    { returnDocument: 'after', 
+      runValidators: true
+    }
+  )
+  .then(noteUpdated => {
+    if(!noteUpdated)return response.status(404).json({ 
+      error: 'Note not found' //noteUpdated = null
+    })
+
+    response.status(200).json(noteUpdated)
+  })
+  .catch(error => next(error))
 })
 
 // PATCH (actualización parcial) -> 200 | 400 | 404 | 409
-app.patch('/api/notes/:id', (request, response) => {
-  const id = request.params.id
-  const existingNote = notes.find(n => n.id === id)
-  if (!existingNote) return sendNotFound(response)
+app.patch('/api/notes/:id', (request, response, next) => {//Ruta
+  const id = request.params.id //obtener id
+  const body = request.body   //obtener body
+  const updatedNote = {}     
 
-  const { errors, data } = validateNoteBody(request.body, 'PATCH')
-  if (errors.length > 0) return sendValidationError(response, errors)
+  if (body.content !== undefined) {          //body.content esta definido?
+    if (
+      typeof body.content !== 'string' ||  //body.content es diferente de string?
+      body.content.trim() === ''          //body.content es un string vacio '' ?
+    ) {
+      return response.status(400).json({
+        error: 'Content must be a non-empty string'
+      })
+    }
 
-  if (data.content !== undefined) {
-    const duplicate = findDuplicateNote(data.content, id)
-    if (duplicate) return sendDuplicate(response, duplicate)
+    updatedNote.content = body.content.trim()
   }
 
-  const updatedNote = { ...existingNote, ...data }
-  notes = notes.map(n => (n.id === id ? updatedNote : n))
+  if (body.important !== undefined) {             //body.important esta definido?
+    if (typeof body.important !== 'boolean') {   //body.important su tipo es diferente de boolean?
+      return response.status(400).json({
+        error: 'Important must be a boolean'
+      })
+    }
 
-  response.status(200).json(updatedNote)
+    updatedNote.important = body.important
+  }
+
+  if (Object.keys(updatedNote).length === 0) { // No hay propiedades válidas para actualizar
+    return response.status(400).json({
+      error: 'No valid fields to update'
+    })
+  }
+
+  Note.findByIdAndUpdate(
+    id,
+    { $set: updatedNote },  //$set obligatorio en patch, permite actualizar sin borrar otras propiedades, solo las modificadas
+    { returnDocument: 'after', runValidators: true }
+  )
+    .then(noteUpdated => {
+      if (!noteUpdated) {
+        return response.status(404).json({
+          error: 'Note not found'
+        })
+      }
+
+      response.status(200).json(noteUpdated)
+    })
+    .catch(error => next(error))
 })
 
 // DELETE -> 204 | 404
-app.delete('/api/notes/:id', (request, response) => {
+app.delete('/api/notes/:id', (request, response, next) => {
   const id = request.params.id
-  if (!notes.some(n => n.id === id)) return sendNotFound(response)
 
-  notes = notes.filter(n => n.id !== id)
-  response.status(204).end()
+  Note.findByIdAndDelete(id)
+    .then(deletedNote => {
+      if (!deletedNote) {
+        return response.status(404).json({
+          error: 'Note not found'
+        })
+      }
+
+      response.status(204).end()
+    })
+    .catch(error => next(error))
 })
 
 // ---------- ERROR HANDLING ----------
 const unknownEndpoint = (request, response) => {
+  console.log('unknown endpoint...')
   response.status(404).json({ error: 'Unknown endpoint' })
 }
 
 // Debe ir después de las rutas y de unknownEndpoint, con 4 parámetros
 const errorHandler = (error, request, response, next) => {
-  console.error(error.message)
+  console.log('errorHandler...')
+  console.error(error.message)//Log the error, helpful if we dont know the error
 
-  // JSON mal formado enviado por el cliente
-  if (error.type === 'entity.parse.failed') {
+  if (error.name === 'CastError') {//error by fetching an id with wrong mongo id format (5c41c90e84d891c15dfa3431)
+    return response.status(400).send({ error: 'malformatted id' })
+  } 
+
+  if (error.type === 'entity.parse.failed') {// JSON mal formado enviado por el cliente
     return response.status(400).json({ error: 'Malformed JSON' })
   }
-
-  // Body demasiado grande
-  if (error.type === 'entity.too.large') {
+  
+  if (error.type === 'entity.too.large') {// Body demasiado grande
     return response.status(413).json({ error: 'Payload too large' })
   }
 
-  // Cualquier otro error inesperado
-  response.status(500).json({ error: 'Internal server error' })
+  response.status(500).json({ error: 'Internal server error' })// Cualquier otro error inesperado
 }
 
 app.use(unknownEndpoint)
 app.use(errorHandler)
 
 // ---------- SERVER ----------
-const PORT = process.env.PORT || 3001
+console.log('port config...')
+const PORT = process.env.PORT //ya agarramos el puerto de .env
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`)
 })
+/*
+To run with database in this case (hardcoded):
+  node --watch index.js yourpassword
+
+When configured .env
+  npm unstall dotenv
+  require('dotenv').config() //primero (global available for index.js)
+  const Note = require('./models/note') //despues pa q funcione
+  const PORT = process.env.PORT //ya agarramos el puerto de .env
+  add .env to root folder .gitignote
+
+Can again use
+  npm run dev
+
+Al desplegar en render:
+Environtment Variables
+  Key: MONGOURI
+  Value: Set just the URL starting with mongodb+srv://... to the value field.
+
+Test.rest, ahora usa
+ id: 6b08a6ad3808cab610b3d903
+
+ Los tests 3.7 y 4.8 no están implementados
+*/
 
 
 

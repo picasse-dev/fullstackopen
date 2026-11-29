@@ -1,34 +1,674 @@
 /**/
 /**/
 /**/
-
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
+/**/
 /**/
 /**/
 /**/
 
-/**/
-/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Exercises 3.13.-3.14.
+*/
 /**/
 
 /**/
-/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+A true full stack developer's oath
+
+It is again time for the exercises. The complexity of our app has now taken another step since besides frontend and backend we also have a database. There are indeed really many potential sources of error.
+
+So we should once more extend our oath:
+
+Full stack development is extremely hard, that is why I will use all the possible means to make it easier
+
+    I will have my browser developer console open all the time
+    I will use the network tab of the browser dev tools to ensure that frontend and backend are communicating as I expect
+    I will constantly keep an eye on the state of the server to make sure that the data sent there by the frontend is saved there as I expect
+    I will keep an eye on the database; whether the data is saved in the expected state
+    I progress with small steps
+    I will write lots of console.log statements to make sure I understand how the code behaves and to help pinpoint problems
+    If my code does not work, I will not write more code. Instead, I start deleting the code until it works or just return to a state when everything was still working
+    When I ask for help in the course Discord channel or elsewhere I formulate my questions properly, see here how to ask for help
+
+*/
 /**/
 
 /**/
-/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Verifying frontend and backend integration
+
+When the backend gets expanded, it's a good idea to test the backend first with the browser, Postman or the VS Code REST client. Next, let's try creating a new note after taking the database into use:
+VS code rest client doing a post
+
+Only once everything has been verified to work in the backend, is it a good idea to test that the frontend works with the backend. It is highly inefficient to test things exclusively through the frontend.
+
+It's probably a good idea to integrate the frontend and backend one functionality at a time. First, we could implement fetching all of the notes from the database and test it through the backend endpoint in the browser. After this, we could verify that the frontend works with the new backend. Once everything seems to be working, we would move on to the next feature.
+
+Once we introduce a database into the mix, it is useful to inspect the state persisted in the database, e.g. from the control panel in MongoDB Atlas. Quite often little Node helper programs like the mongo.js program we wrote earlier can be very helpful during development.
+
+You can find the code for our current application in its entirety in the part3-4 branch of this GitHub repository.
+
+*/
 /**/
 
 /**/
-/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Using database in route handlers
+
+Next, let's change the rest of the backend functionality to use the database.
+
+Creating a new note is accomplished like this:
+
+app.post('/api/notes', (request, response) => {
+  const body = request.body
+
+  if (!body.content) {
+    return response.status(400).json({ error: 'content missing' })
+  }
+
+  const note = new Note({
+    content: body.content,
+    important: body.important || false,
+  })
+
+  note.save().then(savedNote => {
+    response.json(savedNote)
+  })
+})
+copy
+
+The note objects are created with the Note constructor function. The response is sent inside of the callback function for the save operation. This ensures that the response is sent only if the operation succeeded. We will discuss error handling a little bit later.
+
+The savedNote parameter in the callback function is the saved and newly created note. The data sent back in the response is the formatted version created automatically with the toJSON method:
+
+response.json(savedNote)
+copy
+
+Using Mongoose's findById method, fetching an individual note gets changed into the following:
+
+app.get('/api/notes/:id', (request, response) => {
+  Note.findById(request.params.id).then(note => {
+    response.json(note)
+  })
+})
+*/
 /**/
 
 /**/
-/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Defining environment variables using the dotenv library
+
+A more sophisticated way to define environment variables is to use the dotenv library. You can install the library with the command:
+
+npm install dotenv
+copy
+
+To use the library, we create a .env file at the root of the project. The environment variables are defined inside of the file, and it can look like this:
+
+MONGODB_URI=mongodb+srv://fullstack:thepasswordishere@cluster0.a5qfl.mongodb.net/noteApp?retryWrites=true&w=majority&appName=Cluster0
+PORT=3001
+copy
+
+We also added the hardcoded port of the server into the PORT environment variable.
+
+The .env file should be gitignored right away since we do not want to publish any confidential information publicly online!
+.gitignore in vscode with .env line added
+
+The environment variables defined in the .env file can be taken into use with the expression require('dotenv').config() and you can reference them in your code just like you would reference normal environment variables, with the process.env.MONGODB_URI syntax.
+
+Let's load the environment variables at the beginning of the index.js file so that they are available throughout the entire application. Let's change the index.js file in the following way:
+
+require('dotenv').config()
+const express = require('express')
+const Note = require('./models/note')
+const app = express()
+// ..
+
+const PORT = process.env.PORTapp
+.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`)
+})
+copy
+
+It's important that dotenv gets imported before the note model is imported. This ensures that the environment variables from the .env file are available globally before the code from the other modules is imported.
+Important note about defining environment variables in Fly.io and Render
+
+Fly.io users: Because GitHub is not used with Fly.io, the file .env also gets to the Fly.io servers when the app is deployed. Because of this, the env variables defined in the file will be available there.
+
+However, a better option is to prevent .env from being copied to Fly.io by creating in the project root the file .dockerignore, with the following contents
+
+.env
+copy
+
+and set the env value from the command line with the command:
+
+fly secrets set MONGODB_URI="mongodb+srv://fullstack:thepasswordishere@cluster0.a5qfl.mongodb.net/noteApp?retryWrites=true&w=majority&appName=Cluster0"
+copy
+
+Render users: When using Render, the database url is given by defining the proper env in the dashboard:
+browser showing render environment variables
+
+Set just the URL starting with mongodb+srv://... to the value field.
+*/
 /**/
 
 /**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Moving db configuration to its own module
+
+Before we refactor the rest of the backend to use the database, let's extract the Mongoose-specific code into its own module.
+
+Let's create a new directory for the module called models, and add a file called note.js:
+
+const mongoose = require('mongoose')
+
+mongoose.set('strictQuery', false)
+
+const url = process.env.MONGODB_URI
+console
+.log('connecting to', url)
+mongoose.connect(url, { family: 4 })
+  .then(result => {
+    console.log('connected to MongoDB')
+  })
+  .catch(error => {
+    console.log('error connecting to MongoDB:', error.message)
+  })
+const noteSchema = new mongoose.Schema({
+  content: String,
+  important: Boolean,
+})
+
+noteSchema.set('toJSON', {
+  transform: (document, returnedObject) => {
+    returnedObject.id = returnedObject._id.toString()
+    delete returnedObject._id
+    delete returnedObject.__v
+  }
+})
+
+module.exports = mongoose.model('Note', noteSchema)
+copy
+
+There are some changes in the code compared to before. The database connection URL is now passed to the application via the MONGODB_URI environment variable, as hardcoding it into the application is not a good idea:
+
+const url = process.env.MONGODB_URI
+copy
+
+There are many ways to define the value of an environment variable. For example, we can define it when starting the application as follows:
+
+MONGODB_URI="your_connection_string_here" npm run dev
+copy
+
+We will soon learn a more sophisticated way to define environment variables.
+
+The way that the connection is made has changed slightly:
+
+mongoose.connect(url, { family: 4 })
+  .then(result => {
+    console.log('connected to MongoDB')
+  })
+  .catch(error => {
+    console.log('error connecting to MongoDB:', error.message)
+  })
+copy
+
+The method for establishing the connection is now given functions for dealing with a successful and unsuccessful connection attempt. Both functions just log a message to the console about the success status:
+node output when wrong username/password
+
+Defining Node modules differs slightly from the way of defining ES6 modules in part 2.
+
+The public interface of the module is defined by setting a value to the module.exports variable. We will set the value to be the Note model. The other things defined inside of the module, like the variables mongoose and url will not be accessible or visible to users of the module.
+
+Importing the module happens by adding the following line to index.js:
+
+const Note = require('./models/note')
+copy
+
+This way the Note variable will be assigned to the same object that the module defines.
+*/
 /**/
+
 /**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Connecting the backend to a database
+
+Now we have enough knowledge to start using Mongo in our notes application backend.
+
+Let's get a quick start by copy-pasting the Mongoose definitions to the index.js file:
+
+const mongoose = require('mongoose')
+
+// DO NOT SAVE YOUR PASSWORD TO GITHUB!!
+const password = process.argv[2]
+const url = `mongodb+srv://fullstack:${password}@cluster0.a5qfl.mongodb.net/noteApp?retryWrites=true&w=majority&appName=Cluster0`
+
+mongoose.set('strictQuery',false)
+mongoose.connect(url, { family: 4 })
+
+const noteSchema = new mongoose.Schema({
+  content: String,
+  important: Boolean,
+})
+
+const Note = mongoose.model('Note', noteSchema)
+copy
+
+Let's change the handler for fetching all notes to the following form:
+
+app.get('/api/notes', (request, response) => {
+  Note.find({}).then(notes => {
+    response.json(notes)
+  })
+})
+copy
+
+Let's start the backend with the command node --watch index.js yourpassword so we can verify in the browser that the backend correctly displays all notes saved to the database:
+api/notes in browser shows notes in JSON
+
+The application works almost perfectly. The frontend assumes that every object has a unique id in the id field. We also don't want to return the mongo versioning field __v to the frontend.
+
+One way to format the objects returned by Mongoose is to modify the toJSON method of the schema, which is used on all instances of the models produced with that schema. Modification can be done as follows:
+
+noteSchema.set('toJSON', {
+  transform: (document, returnedObject) => {
+    returnedObject.id = returnedObject._id.toString()
+    delete returnedObject._id
+    delete returnedObject.__v
+  }
+})
+copy
+
+Even though the _id property of Mongoose objects looks like a string, it is in fact an object. The toJSON method we defined transforms it into a string just to be safe. If we didn't make this change, it would cause more harm to us in the future once we start writing tests.
+
+No changes are needed in the handler:
+
+app.get('/api/notes', (request, response) => {
+  Note.find({}).then(notes => {
+    response.json(notes)
+  })
+})
+copy
+
+The code automatically uses the defined toJSON when formatting notes to the response.
+*/
+/**/
+
+/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Exercise 3.12.
+*/
+/**/
+
+/**/
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+Fetching objects from the database
+
+Let's comment out the code for generating new notes and replace it with the following:
+
+Note.find({}).then(result => {
+  result.forEach(note => {
+    console.log(note)
+  })
+  mongoose.connection.close()
+})
+copy
+
+When the code is executed, the program prints all the notes stored in the database:
+node mongo.js outputs notes as JSON
+
+The objects are retrieved from the database with the find method of the Note model. The parameter of the method is an object expressing search conditions. Since the parameter is an empty object{}, we get all of the notes stored in the notes collection.
+
+The search conditions adhere to the Mongo search query syntax.
+
+We could restrict our search to only include important notes like this:
+
+Note.find({ important: true }).then(result => {
+  // ...
+})
+copy
+*/
+/*
+//See NotesP2E/backend/mongo.js
+/**/
+
 
 
 
@@ -88,7 +728,7 @@ Let's also save a few more notes by modifying the data in the code and by execut
 
 NB: Unfortunately the Mongoose documentation is not very consistent, with parts of it using callbacks in its examples and other parts, other styles, so it is not recommended to copy and paste code directly from there. Mixing promises with old-school callbacks in the same code is not recommended.
 */
-/**/
+/*
 //See NotesP2E/backend/mongo.js
 /**/
 
@@ -151,7 +791,7 @@ Document databases like Mongo are schemaless, meaning that the database itself d
 
 The idea behind Mongoose is that the data stored in the database is given a schema at the level of the application that defines the shape of the documents stored in any given collection.
 */
-/**/
+/*
 //See NotesP2E/backend/mongo.js
 /**/
 
@@ -313,7 +953,7 @@ mongodb collections tab noteApp notes
 
 The data is now stored in the right database. The view also offers the create database functionality, that can be used to create new databases from the website. Creating a database like this is not necessary, since MongoDB Atlas automatically creates a new database when an application tries to connect to a database that does not exist yet
 */
-/**/
+/*
 //See NotesP2E/backend/mongo.js
 /**/
 
