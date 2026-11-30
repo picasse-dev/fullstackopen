@@ -484,7 +484,7 @@ The code of the final version of our application can be found in the part2-8 bra
 /** */
 import { useState, useEffect } from 'react'
 import Note2 from './components/Note2'//USING NOTE2.JSX
-import noteService from './services/notes'
+import noteService from './services/notes'//SH*TTT No era meJor Queeee Hacer Esto Guardandolo en la carpeta como mierdas era? (revisar los servicios ) 
 import Notification from './components/Notification'
 import Footer from './components/Footer'
 
@@ -493,10 +493,10 @@ const App = () => {
   const [notes, setNotes] = useState([])
   const [newNote, setNewNote] = useState('')
   const [showAll, setShowAll] = useState(true)
-  const [errorMessage, setErrorMessage] = useState('some error happened...')
+  const [errorMessage, setErrorMessage] = useState('some error happened...')   //S*TTTTTTTTTT es diferente porque aCá la muy Zorra de loca que desarrollo la app Hace uso de otro error, pero como chotos es el error aca? con la notif. en un component.?
 
   useEffect(() => {
-    noteService
+    noteService                                      //Axios service repasaa8aaaaaaa2ar joder 4Chavalllllllll y aprender como es FeeeeeTccHHH aAAaAAaAA
       .getAll()
       .then(initialNotes => {
         setNotes(initialNotes)
@@ -546,7 +546,7 @@ const App = () => {
   
   const notesToShow = showAll ? notes : notes.filter((note) => note.important)
 
-  return (
+  return (//Acaaa SE uuuuuuuuusaS eese PuTTTTTo ErrrrrrorRRrRRr 123456456123WTFFFFFFFFF
     <div>
       <h1>Notes</h1>
       <Notification message={errorMessage} />

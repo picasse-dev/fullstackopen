@@ -222,11 +222,11 @@ app.delete('/api/notes/:id', (request, response, next) => {
 // ---------- ERROR HANDLING ----------
 const unknownEndpoint = (request, response) => {
   console.log('unknown endpoint...')
-  response.status(404).json({ error: 'Unknown endpoint' })
+  response.status(404).json({ error: 'Unknown endpoint' })//EEEEEEEEEstee Comooooo B*TCHHH se detecta? sigO sIn entendeeeeer
 }
 
 // Debe ir después de las rutas y de unknownEndpoint, con 4 parámetros
-const errorHandler = (error, request, response, next) => {
+const errorHandler = (error, request, response, next) => {//Esta MierDoTAaAaAaa CraAJooO como mierdas es important learn:7sheet77777777
   console.log('errorHandler...')
   console.error(error.message)//Log the error, helpful if we dont know the error
 
